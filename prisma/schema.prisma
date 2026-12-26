@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  CONTENT_STAFF
+  APPROVER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ReleaseStatus {
+  DRAFT
+  PENDING_REVIEW
+  RETURNED
+  APPROVED
+  PUBLISHED
+}
+
+enum ApprovalDecision {
+  APPROVED
+  RETURNED
+}
+
+model User {
+  user_id    String     @id
+  full_name  String
+  email      String     @unique
+  role       Role       @default(CONTENT_STAFF)
+  status     UserStatus @default(ACTIVE)
+  created_at DateTime   @default(now())
+
+  pressReleases PressRelease[] @relation("ReleaseCreator")
+  attachments   Attachment[]   @relation("AttachmentUploader")
+  approvals     Approval[]     @relation("ReleaseApprover")
+  activityLogs  ActivityLog[]  @relation("LogUser")
+
+  @@map("users")
+}
+
+model Category {
+  category_id   String  @id @default(uuid()) @db.Uuid
+  category_name String  @unique
+  description   String?
+
+  pressReleases PressRelease[]
+
+  @@map("categories")
+}
+
+model Department {
+  department_id   String @id @default(uuid()) @db.Uuid
+  department_name String @unique
+
+  pressReleases PressRelease[]
+
+  @@map("departments")
+}
+
+model District {
+  district_id   String @id @default(uuid()) @db.Uuid
+  district_name String @unique
+
+  pressReleases PressRelease[]
+
+  @@map("districts")
+}
+
+model PressRelease {
+  release_id       String        @id @default(uuid()) @db.Uuid
+  reference_number String        @unique
+  title            String
+  content          String
+  release_date     DateTime
+  category_id      String        @db.Uuid
+  department_id    String        @db.Uuid
+  district_id      String        @db.Uuid
+  language         String        @default("English")
+  status           ReleaseStatus @default(DRAFT)
+  created_by       String
+  created_at       DateTime      @default(now())
+  updated_at       DateTime      @updatedAt
+
+  category     Category      @relation(fields: [category_id], references: [category_id], onDelete: Restrict)
+  department   Department    @relation(fields: [department_id], references: [department_id], onDelete: Restrict)
+  district     District      @relation(fields: [district_id], references: [district_id], onDelete: Restrict)
+  creator      User          @relation("ReleaseCreator", fields: [created_by], references: [user_id], onDelete: Restrict)
+  attachments  Attachment[]
+  approvals    Approval[]
+  activityLogs ActivityLog[]
+
+  @@index([category_id])
+  @@index([department_id])
+  @@index([district_id])
+  @@index([created_by])
+  @@index([status])
+  @@index([release_date])
+  @@map("press_releases")
+}
+
+model Attachment {
+  attachment_id String   @id @default(uuid()) @db.Uuid
+  release_id    String   @db.Uuid
+  file_name     String
+  storage_path  String
+  uploaded_by   String
+  uploaded_at   DateTime @default(now())
+
+  pressRelease PressRelease @relation(fields: [release_id], references: [release_id], onDelete: Cascade)
+  uploader     User         @relation("AttachmentUploader", fields: [uploaded_by], references: [user_id], onDelete: Restrict)
+
+  @@index([release_id])
+  @@index([uploaded_by])
+  @@map("attachments")
+}
+
+model Approval {
+  approval_id String           @id @default(uuid()) @db.Uuid
+  release_id  String           @db.Uuid
+  approver_id String
+  decision    ApprovalDecision
+  remarks     String?
+  action_date DateTime         @default(now())
+
+  pressRelease PressRelease @relation(fields: [release_id], references: [release_id], onDelete: Cascade)
+  approver     User         @relation("ReleaseApprover", fields: [approver_id], references: [user_id], onDelete: Restrict)
+
+  @@index([release_id])
+  @@index([approver_id])
+  @@map("approvals")
+}
+
+model ActivityLog {
+  log_id      String   @id @default(uuid()) @db.Uuid
+  user_id     String
+  release_id  String?  @db.Uuid
+  action      String
+  action_time DateTime @default(now())
+
+  user         User          @relation("LogUser", fields: [user_id], references: [user_id], onDelete: Restrict)
+  pressRelease PressRelease? @relation(fields: [release_id], references: [release_id], onDelete: SetNull)
+
+  @@index([user_id])
+  @@index([release_id])
+  @@index([action_time])
+  @@map("activity_logs")
+}
