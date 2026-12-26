@@ -5,10 +5,12 @@ import { Pool } from "pg";
 import { PrismaClient } from "@/generated/prisma/client";
 
 function readRawEnvValue(key: string): string | undefined {
-  const candidates = [".env.local", ".env"];
+  const candidates = [
+    path.join(/* turbopackIgnore: true */ process.cwd(), ".env.local"),
+    path.join(/* turbopackIgnore: true */ process.cwd(), ".env"),
+  ];
 
-  for (const filename of candidates) {
-    const filePath = path.join(process.cwd(), filename);
+  for (const filePath of candidates) {
     if (!fs.existsSync(filePath)) continue;
 
     const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/);

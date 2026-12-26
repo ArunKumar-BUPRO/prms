@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import { UserStatus } from "@/generated/prisma/enums";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -49,6 +50,7 @@ export async function getSupabaseSessionUser(): Promise<
       },
     };
   } catch (error) {
+    unstable_rethrow(error);
     console.error("[Auth Error]", error);
     return {
       response: NextResponse.json(
